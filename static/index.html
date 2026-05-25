@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AegisSurv AI | College Weapon Detection Dashboard</title>
+    
+    <!-- Modern Typography: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons (FontAwesome) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="css/style.css">
+    
+    <!-- Dynamic Graphing (Chart.js) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="dark-theme">
+    <!-- Flashing Red Alert Overlay -->
+    <div id="threat-overlay" class="threat-overlay-inactive"></div>
+
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-shield-halved brand-logo"></i>
+                <div class="brand-text">
+                    <span class="brand-name">AEGIS<span class="highlight">SURV</span></span>
+                    <span class="brand-sub">AI SURVEILLANCE v1.0</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-menu">
+                <button class="nav-btn active" data-tab="dashboard">
+                    <i class="fa-solid fa-gauge-high"></i> Surveillance
+                </button>
+                <button class="nav-btn" data-tab="upload">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Threat Analytics
+                </button>
+                <button class="nav-btn" data-tab="logs">
+                    <i class="fa-solid fa-list-check"></i> Security Logs
+                </button>
+                <button class="nav-btn" data-tab="settings">
+                    <i class="fa-solid fa-sliders"></i> System Configs
+                </button>
+            </nav>
+            
+            <!-- Connection & Calibration Info -->
+            <div class="sidebar-status-card">
+                <div class="status-indicator-container">
+                    <div class="status-dot pulsing-green"></div>
+                    <span class="status-lbl">System Online</span>
+                </div>
+                <div class="system-stats">
+                    <div class="stat-row">
+                        <span>Model:</span>
+                        <span class="stat-val" id="sys-model">YOLOv8n</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>Latency:</span>
+                        <span class="stat-val" id="sys-latency">-- ms</span>
+                    </div>
+                    <div class="stat-row">
+                        <span>FPS:</span>
+                        <span class="stat-val" id="sys-fps">-- fps</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard Workspace -->
+        <main class="workspace-area">
+            <!-- Header Panel -->
+            <header class="top-header">
+                <div class="page-title-box">
+                    <h1 class="page-title" id="tab-title">Campus Real-Time Surveillance</h1>
+                    <p class="page-subtitle" id="tab-subtitle">Monitoring active college perimeter feeds using computer vision</p>
+                </div>
+                
+                <div class="header-controls">
+                    <!-- Audio Mute Button -->
+                    <button class="header-icon-btn glow-cyan" id="btn-sound-toggle" title="Toggle Sound Alarm">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </button>
+                    <!-- Trigger Alarm Mock for Demos -->
+                    <button class="header-action-btn pulse-red" id="btn-panic">
+                        <i class="fa-solid fa-circle-exclamation"></i> MANUAL PANIC
+                    </button>
+                </div>
+            </header>
+
+            <!-- Tab Content 1: Real-time Surveillance -->
+            <section id="tab-dashboard" class="tab-content active">
+                <div class="monitoring-grid">
+                    <!-- Left: Camera Viewer Column -->
+                    <div class="camera-stage-card glass-card">
+                        <div class="card-header flex-header">
+                            <div class="camera-info">
+                                <span class="cam-badge" id="active-cam-badge">CAM 01</span>
+                                <span class="cam-location" id="active-cam-location">SURVEILLANCE UNIT - MAIN GATEWAY</span>
+                            </div>
+                            <div class="camera-metrics">
+                                <span class="metric"><i class="fa-solid fa-microchip"></i> CPU : 42%</span>
+                                <span class="metric"><i class="fa-solid fa-clock"></i> LIVE</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Video Display Stage -->
+                        <div class="video-container" id="video-stage">
+                            <!-- Standby Poster -->
+                            <div class="standby-overlay" id="standby-screen">
+                                <i class="fa-solid fa-circle-notch fa-spin loading-icon" style="display:none;" id="loading-spinner"></i>
+                                <div class="standby-content" id="standby-prompt">
+                                    <i class="fa-solid fa-video-slash standby-icon"></i>
+                                    <h3>Camera Feed Inactive</h3>
+                                    <p>Select Camera 01 and activate feed to launch AI detection pipeline</p>
+                                    <button class="action-btn-primary glow-btn" id="btn-start-stream">
+                                        <i class="fa-solid fa-video"></i> Start AI Surveillance
+                                    </button>
+                                </div>
+                            </div>
+                            <!-- Canvas for drawing processed frame -->
+                            <img id="processed-feed" src="" alt="Surveillance Stream" style="display:none;" />
+                            
+                            <!-- Bounding overlay for emergency flash -->
+                            <div id="feed-danger-border" class="danger-border-inactive"></div>
+                            
+                            <!-- Dynamic Overlay HUD -->
+                            <div class="surveillance-hud" id="hud-display" style="display:none;">
+                                <div class="hud-top">
+                                    <div class="threat-alert-banner" id="threat-alert-banner" style="display:none;">
+                                        <i class="fa-solid fa-triangle-exclamation"></i> WEAPON DETECTED
+                                    </div>
+                                </div>
+                                <div class="hud-bottom">
+                                    <span class="hud-item"><span class="glow-dot red-glow"></span> RECORDING</span>
+                                    <span class="hud-item" id="hud-time">14:10:11</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Camera Actions Panel -->
+                        <div class="camera-controls">
+                            <button class="action-btn-secondary" id="btn-stop-stream" disabled>
+                                <i class="fa-solid fa-square"></i> Disconnect Feed
+                            </button>
+                            
+                            <div class="slider-group">
+                                <label for="range-conf-surv"><i class="fa-solid fa-bullseye"></i> AI Threshold: <span id="lbl-conf-surv">40%</span></label>
+                                <input type="range" id="range-conf-surv" min="10" max="95" value="40" class="neon-slider">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Threat Control & Sub-feed Grid -->
+                    <div class="side-panel-col">
+                        <!-- Camera Feed Selection Grid -->
+                        <div class="glass-card feed-selector-card">
+                            <h3>Surveillance Feeds</h3>
+                            <div class="sub-feeds-grid">
+                                <div class="sub-feed-item active" data-cam="1" data-location="MAIN GATEWAY">
+                                    <div class="sub-feed-status"><span class="badge badge-primary">CAM 01</span> <span class="feed-state-text text-green">LIVE</span></div>
+                                    <div class="sub-feed-thumb" id="thumb-cam-1">
+                                        <i class="fa-solid fa-camera feed-icon"></i>
+                                        <p>Main Gateway</p>
+                                    </div>
+                                </div>
+                                <div class="sub-feed-item" data-cam="2" data-location="LIBRARY ENTRANCE">
+                                    <div class="sub-feed-status"><span class="badge badge-secondary">CAM 02</span> <span class="feed-state-text">STANDBY</span></div>
+                                    <div class="sub-feed-thumb" id="thumb-cam-2">
+                                        <i class="fa-solid fa-camera feed-icon"></i>
+                                        <p>Library Entrance</p>
+                                    </div>
+                                </div>
+                                <div class="sub-feed-item" data-cam="3" data-location="ADMIN BLOCK BLOCK-C">
+                                    <div class="sub-feed-status"><span class="badge badge-secondary">CAM 03</span> <span class="feed-state-text">STANDBY</span></div>
+                                    <div class="sub-feed-thumb" id="thumb-cam-3">
+                                        <i class="fa-solid fa-camera feed-icon"></i>
+                                        <p>Admin Block C</p>
+                                    </div>
+                                </div>
+                                <div class="sub-feed-item" data-cam="4" data-location="CAMPUS CAFETERIA">
+                                    <div class="sub-feed-status"><span class="badge badge-secondary">CAM 04</span> <span class="feed-state-text">STANDBY</span></div>
+                                    <div class="sub-feed-thumb" id="thumb-cam-4">
+                                        <i class="fa-solid fa-camera feed-icon"></i>
+                                        <p>Campus Cafeteria</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- System Alerts Summary Card -->
+                        <div class="glass-card alerts-summary-card">
+                            <div class="card-header flex-header no-border">
+                                <h3>Threat Density Metric</h3>
+                                <span class="metric-accent" id="threat-stat-total">0 Alerts Today</span>
+                            </div>
+                            <!-- Canvas for Chart.js -->
+                            <div class="chart-container">
+                                <canvas id="chart-alerts"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab Content 2: Threat Analytics & Upload Center -->
+            <section id="tab-upload" class="tab-content">
+                <div class="analytics-grid">
+                    <!-- Upload Station Card -->
+                    <div class="glass-card upload-station-card">
+                        <h3>Image & Video Threat Classifier</h3>
+                        <p>Analyze static surveillance files (PNG, JPG, MP4) through the AI threat library</p>
+                        
+                        <div class="upload-dropzone" id="upload-zone">
+                            <input type="file" id="file-uploader" accept="image/*,video/*" style="display:none;">
+                            <i class="fa-solid fa-images dropzone-icon"></i>
+                            <h4>Drag & drop file here or <span class="upload-link">browse your files</span></h4>
+                            <p class="dropzone-sub">Supports High Definition image and video sequences</p>
+                        </div>
+                        
+                        <div class="upload-actions">
+                            <div class="slider-group">
+                                <label for="range-conf-upload"><i class="fa-solid fa-bullseye"></i> Verification Sensitivity: <span id="lbl-conf-upload">40%</span></label>
+                                <input type="range" id="range-conf-upload" min="10" max="95" value="40" class="neon-slider">
+                            </div>
+                            
+                            <button class="action-btn-primary glow-btn" id="btn-submit-upload" disabled>
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Process Asset
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Output Panel -->
+                    <div class="glass-card result-panel-card">
+                        <div class="card-header flex-header">
+                            <h3>Asset Inspection Panel</h3>
+                            <span class="status-pill text-cyan" id="result-status-text">Awaiting Analysis...</span>
+                        </div>
+                        
+                        <!-- Analysis Container Grid -->
+                        <div class="analysis-canvas-wrapper" id="analysis-wrapper">
+                            <div class="standby-panel" id="analysis-standby">
+                                <i class="fa-solid fa-photo-film standby-icon"></i>
+                                <p>Upload and process a file to visualize detected bounding boxes, confidence mapping, and threat counts.</p>
+                            </div>
+                            
+                            <!-- Image View -->
+                            <div class="image-comparison-view" id="image-result-view" style="display:none;">
+                                <div class="image-box">
+                                    <span class="image-box-title">Annotated Surveillance Output</span>
+                                    <img id="processed-img-result" src="" alt="Annotated Output">
+                                </div>
+                            </div>
+                            
+                            <!-- Video View -->
+                            <div class="video-processing-view" id="video-result-view" style="display:none;">
+                                <div class="video-processing-hud">
+                                    <i class="fa-solid fa-film"></i>
+                                    <h4>Surveillance Footage Processed</h4>
+                                    <p>The neural network has scanned the video and compiled the output with bounding boxes.</p>
+                                    <a href="#" class="action-btn-primary glow-btn" id="btn-download-video">
+                                        <i class="fa-solid fa-download"></i> Save Surveillance Log Video
+                                    </a>
+                                </div>
+                            </div>
+                            
+                            <!-- Dynamic Threat Summary Overlay -->
+                            <div class="threat-summary-overlay" id="threat-summary-overlay" style="display:none;">
+                                <div class="threat-summary-content">
+                                    <i class="fa-solid fa-circle-exclamation status-icon-alert animate-bounce"></i>
+                                    <div class="threat-details">
+                                        <h3>WEAPON DETECTED</h3>
+                                        <p id="threat-count-label">Detected 1 threat with 89.2% confidence</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab Content 3: Security Logs -->
+            <section id="tab-logs" class="tab-content">
+                <div class="glass-card logs-card">
+                    <div class="card-header flex-header">
+                        <div class="logs-header-title">
+                            <h3>Security Log Database</h3>
+                            <p>Verifiable, chronological history of automated weapon alerts</p>
+                        </div>
+                        <div class="header-actions">
+                            <button class="action-btn-secondary" id="btn-clear-logs">
+                                <i class="fa-solid fa-trash-can"></i> Clear History
+                            </button>
+                            <button class="action-btn-primary glow-btn" id="btn-export-logs">
+                                <i class="fa-solid fa-file-export"></i> Export Report (CSV)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Search & Filter Controls -->
+                    <div class="logs-filter-bar">
+                        <div class="search-input-group">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="log-search" placeholder="Search by location, threat index or status...">
+                        </div>
+                        
+                        <div class="filter-select-group">
+                            <select id="log-filter-class">
+                                <option value="all">All Severity</option>
+                                <option value="high">Threat Confirmed (>= 60%)</option>
+                                <option value="low">Needs Verification (< 60%)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Logs Table Container -->
+                    <div class="table-container">
+                        <table class="surveillance-table">
+                            <thead>
+                                <tr>
+                                    <th>Incident ID</th>
+                                    <th>Timestamp</th>
+                                    <th>Surveillance Camera</th>
+                                    <th>Visual Class</th>
+                                    <th>Confidence</th>
+                                    <th>Threat Index</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-table-body">
+                                <tr class="empty-table-row">
+                                    <td colspan="7">
+                                        <div class="empty-table-content">
+                                            <i class="fa-solid fa-database-check"></i>
+                                            <p>All clear. No weapon threat signatures logged.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab Content 4: System Settings -->
+            <section id="tab-settings" class="tab-content">
+                <div class="settings-grid">
+                    <!-- General Settings -->
+                    <div class="glass-card">
+                        <h3>Detection Configurations</h3>
+                        <p>Fine-tune campus threat classification settings</p>
+                        
+                        <div class="settings-form">
+                            <div class="form-group">
+                                <label for="setting-audio-type">Voice Alert Style</label>
+                                <select id="setting-audio-type">
+                                    <option value="voice">Synthesized AI Voice Alert (Recommended)</option>
+                                    <option value="siren">Air Raid Siren Continuous Sound</option>
+                                    <option value="beep">High-Frequency Warning Pulses</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="setting-campus">College/Campus Profile</label>
+                                <input type="text" id="setting-campus" value="City Engineering College - Main Campus" class="neon-input">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="setting-alert-time">Minimum Alert Cooldown (Seconds)</label>
+                                <input type="number" id="setting-alert-time" value="5" min="1" max="60" class="neon-input">
+                            </div>
+
+                            <div class="form-check-group">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" id="chk-auto-export" checked>
+                                    <span class="checkmark"></span>
+                                    Enable Auto-Email Security Dispatcher (Simulated)
+                                </label>
+                            </div>
+                            
+                            <div class="form-check-group">
+                                <label class="checkbox-container">
+                                    <input type="checkbox" id="chk-sound-enabled" checked>
+                                    <span class="checkmark"></span>
+                                    Enable Sound Siren Alarms on Visual Trigger
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Info & Calibration -->
+                    <div class="glass-card">
+                        <h3>Inference Engine Calibration</h3>
+                        <p>Status of YOLO neural network weights and tensor processing units</p>
+                        
+                        <div class="engine-specs">
+                            <div class="spec-tile">
+                                <span class="spec-label">Network Architecture</span>
+                                <span class="spec-value">YOLOv8 nano (8.0.120)</span>
+                            </div>
+                            <div class="spec-tile">
+                                <span class="spec-label">Weights File</span>
+                                <span class="spec-value text-cyan">firearm_detection.pt (Subh775)</span>
+                            </div>
+                            <div class="spec-tile">
+                                <span class="spec-label">Target Dataset</span>
+                                <span class="spec-value">Roboflow Firearm Dataset (Community)</span>
+                            </div>
+                            <div class="spec-tile">
+                                <span class="spec-label">Hardware Acceleration</span>
+                                <span class="spec-value text-green">CPU-Inference Optimized</span>
+                            </div>
+                        </div>
+
+                        <div class="settings-actions">
+                            <button class="action-btn-secondary" id="btn-recalibrate">
+                                <i class="fa-solid fa-arrows-rotate"></i> Recalibrate Camera Lens
+                            </button>
+                            <button class="action-btn-primary glow-btn" id="btn-save-settings">
+                                <i class="fa-solid fa-floppy-disk"></i> Apply System Settings
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Background Audio Alert System -->
+    <audio id="audio-alarm" loop>
+        <!-- A backup synthesized alert pattern or local file -->
+        <source src="audio/alarm.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- Hidden webcam element for capture -->
+    <video id="webcam" style="display:none;" autoplay playsinline></video>
+
+    <!-- Script imports -->
+    <script src="js/app.js"></script>
+</body>
+</html>
